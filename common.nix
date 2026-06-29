@@ -91,6 +91,12 @@ in {
   time.timeZone = "Europe/Amsterdam";
 
   services.openssh.enable = true;
+
+  # Start a single ssh-agent per login session with a fixed SSH_AUTH_SOCK that
+  # is exported into every shell. Run `ssh-add` once after login and the key is
+  # available in all terminals — no more `eval (ssh-agent -c)` per shell.
+  programs.ssh.startAgent = true;
+
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
   services.xserver.enable = true;
