@@ -97,6 +97,15 @@ in {
   # available in all terminals — no more `eval (ssh-agent -c)` per shell.
   programs.ssh.startAgent = true;
 
+  # AddKeysToAgent makes ssh load the key into the agent automatically on first
+  # use (e.g. first `git push`), so there's no need to run `ssh-add` manually —
+  # just one passphrase prompt per login session.
+  programs.ssh.extraConfig = ''
+    Host *
+      AddKeysToAgent yes
+      IdentityFile ~/.ssh/yottanami
+  '';
+
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
   services.xserver.enable = true;
