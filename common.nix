@@ -167,7 +167,7 @@ in {
   users.users.yottanami = {
     isNormalUser = true;
     shell = pkgs.fish;
-    extraGroups = [ "wheel" "audio" "realtime" "networkmanager" "docker" "dialout" ];
+    extraGroups = [ "wheel" "audio" "realtime" "networkmanager" "docker" "dialout" "video" ];
     packages = with pkgs; [
       graphviz
       plantuml
@@ -267,6 +267,7 @@ in {
     # `adb` for Flutter on-device dev. systemd (>=258) sets udev uaccess rules
     # automatically, so no `programs.adb`/`adbusers` group is needed anymore.
     android-tools
+    brightnessctl
   ];
 
   programs.udevil.enable = true;
@@ -281,7 +282,7 @@ in {
     };
   };
 
-  services.udev.packages = [ pkgs.via pkgs.teensy-udev-rules ];
+  services.udev.packages = [ pkgs.via pkgs.teensy-udev-rules pkgs.brightnessctl ];
 
   services.udev.extraRules = ''
     SUBSYSTEM=="usb", ATTR{idVendor}=="2708", MODE="0660", GROUP="audio"
