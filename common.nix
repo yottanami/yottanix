@@ -109,9 +109,21 @@ in {
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
   services.xserver.enable = true;
+  # xfce4-power-manager (bundled with noteditor) talks to UPower over D-Bus
+  # for battery/lid/brightness handling, so the daemon must be running.
+  services.upower.enable = true;
   programs.noteditor.enable = true;
   programs.noteditor.package = inputs.noteditor.packages.x86_64-linux.default;
   programs.noteditor.dunstBrowser = "${pkgs.brave}/bin/brave --new-tab";
+
+  # Default applications the noteditor WM launches via its app keybindings
+  # (s-x terminal, s-b browser, s-m music).  The WM reads these env vars, so it
+  # stays generic and the choice of program lives here in the host config.
+  environment.sessionVariables = {
+    TERMINAL = "alacritty";
+    BROWSER = "brave";
+    MUSIC_PLAYER = "spotify";
+  };
 
   systemd.user.services.xautolock = {
     description = "Start xautolock with cleanup";
@@ -174,6 +186,7 @@ in {
       audacity
       gimp
       alacritty
+      brave
       gh
       jq
       k9s
@@ -245,7 +258,6 @@ in {
     # `adb` for Flutter on-device dev. systemd (>=258) sets udev uaccess rules
     # automatically, so no `programs.adb`/`adbusers` group is needed anymore.
     android-tools
-    brightnessctl
   ];
 
   programs.udevil.enable = true;
@@ -260,7 +272,7 @@ in {
     };
   };
 
-  services.udev.packages = [ pkgs.via pkgs.teensy-udev-rules pkgs.brightnessctl ];
+  services.udev.packages = [ pkgs.via pkgs.teensy-udev-rules ];
 
   services.udev.extraRules = ''
     SUBSYSTEM=="usb", ATTR{idVendor}=="2708", MODE="0660", GROUP="audio"
