@@ -158,7 +158,7 @@ in {
   fonts = {
     enableDefaultPackages = true;
     packages = with pkgs; [
-      vazir-fonts
+      vazirmatn
       open-dyslexic
       nerd-fonts.open-dyslexic
     ];
@@ -169,49 +169,27 @@ in {
     shell = pkgs.fish;
     extraGroups = [ "wheel" "audio" "realtime" "networkmanager" "docker" "dialout" "video" ];
     packages = with pkgs; [
-      graphviz
-      plantuml
       vlc
       claude-code
       audacity
       gimp
       alacritty
-      libreoffice
-      brave
-      git
       gh
       jq
       k9s
-      pavucontrol
       musescore
       prusa-slicer
       blender
       plexamp
       kubectl
-      saml2aws
-      slack
-      flameshot
-      jetbrains.idea
       kicad-small
-      firefox
-      typescript
-      typescript-language-server
-      svelte-language-server
-      antlr4
       teensy-udev-rules
       teensy-loader-cli
       libnotify
-      zoom-us
-      maven
-      pianobooster
       tflint
       terraform
       terraform-ls
-      pre-commit
-      postman
-      aider-chat-full
       spotify
-      awscli2
     ];
   };
 

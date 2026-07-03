@@ -8,6 +8,11 @@
 
   networking.hostName = "yottapersonal";
 
+  # Personal-only packages (merged with common.nix's user package list).
+  users.users.yottanami.packages = with pkgs; [
+    pianobooster
+  ];
+
   # HiDPI: panel is ~323 DPI (3840x2400 on ~14"). Set X DPI so the greeter and
   # all X11/EXWM sessions scale to a readable size instead of native 96 DPI.
   services.xserver.dpi = 192; # exact 2x of 96
