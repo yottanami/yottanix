@@ -96,6 +96,16 @@ in {
   # Allow the dev backend (uvicorn :8000) to be reached from a phone on the LAN.
   networking.firewall.allowedTCPPorts = [ 8000 ];
 
+  services.tailscale = {
+    enable = true;
+    # Opens the WireGuard UDP port so direct connections work instead of
+    # falling back to DERP relays.
+    openFirewall = true;
+  };
+  # Accept anything arriving over the tailnet; access control lives in the
+  # Tailscale ACLs instead of the local firewall.
+  networking.firewall.trustedInterfaces = [ "tailscale0" ];
+
   time.timeZone = "Europe/Amsterdam";
 
   services.openssh.enable = true;
