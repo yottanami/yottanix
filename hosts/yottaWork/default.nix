@@ -31,6 +31,7 @@
     postman
     aider-chat-full
     awscli2
+    terragrunt
   ];
 
   services.xserver.xkb.layout = "us,ir";

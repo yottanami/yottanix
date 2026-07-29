@@ -62,9 +62,17 @@ let
 
   bluezWithCodecs = pkgs.bluezFull or pkgs.bluez;
 
-  # `claude` (from pkgs.claude-code) uses the default ~/.claude config (work
-  # account). `pclaude` points at a separate config dir so it can be logged in
-  # with the personal account independently.
+  # `claude` uses the default ~/.claude config (work account). It explicitly
+  # clears CLAUDE_CONFIG_DIR so a shell that inherited the variable from a
+  # pclaude session (tmux server, `!` commands, terminals spawned from it)
+  # can't silently redirect it to the personal profile. `pclaude` points at a
+  # separate config dir so it can be logged in with the personal account
+  # independently.
+  claudeWork = pkgs.writeShellScriptBin "claude" ''
+    unset CLAUDE_CONFIG_DIR
+    exec ${pkgs.claude-code}/bin/claude "$@"
+  '';
+
   pclaude = pkgs.writeShellScriptBin "pclaude" ''
     export CLAUDE_CONFIG_DIR="$HOME/.pclaude"
     exec ${pkgs.claude-code}/bin/claude "$@"
@@ -182,7 +190,7 @@ in {
     extraGroups = [ "wheel" "audio" "realtime" "networkmanager" "docker" "dialout" "video" ];
     packages = with pkgs; [
       vlc
-      claude-code
+      claudeWork
       audacity
       gimp
       alacritty
@@ -251,7 +259,7 @@ in {
     htop
     nixd
     codex
-    claude-code
+    claudeWork
     pclaude
     ntfs3g
     mixid
@@ -266,6 +274,11 @@ in {
   programs.udevil.enable = true;
   programs.nix-ld.enable = true;
   programs.java.enable = true;
+
+  # GVfs gives pcmanfm its virtual-filesystem backends (smb://, sftp://,
+  # mtp://, trash:). spacefm mounted SMB via udevil instead, which is why
+  # smb:// stopped working after the switch.
+  services.gvfs.enable = true;
 
   programs.fish = {
     enable = true;
