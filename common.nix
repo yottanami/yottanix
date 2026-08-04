@@ -273,6 +273,7 @@ in {
     pclaude
     ntfs3g
     mixid
+    superfile
     # Backlight control for the noteditor WM's brightness keys.  The matching
     # udev rule below makes /sys/class/backlight writable by the `video' group.
     brightnessctl
