@@ -315,6 +315,12 @@ in {
   programs.nix-ld.enable = true;
   programs.java.enable = true;
 
+  # `nh os switch' rebuilds without needing the flake path or hostname.
+  programs.nh = {
+    enable = true;
+    flake = "/home/yottanami/src/personal/yottanix";
+  };
+
   # GVfs gives pcmanfm its virtual-filesystem backends (smb://, sftp://,
   # mtp://, trash:). spacefm mounted SMB via udevil instead, which is why
   # smb:// stopped working after the switch.
