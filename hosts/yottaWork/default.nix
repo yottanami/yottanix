@@ -18,7 +18,8 @@
     pavucontrol
     saml2aws
     slack
-    flameshot
+    kazam
+    obs-studio
     jetbrains.idea
     firefox
     typescript
@@ -33,6 +34,14 @@
     awscli2
     terragrunt
   ];
+
+  programs.obs-studio = {
+    enable = true;
+    enableVirtualCamera = true;
+    plugins = with pkgs.obs-studio-plugins; [
+      droidcam-obs
+    ];
+  };
 
   services.xserver.xkb.layout = "us,ir";
   services.xserver.xkb.options = "grp:alt_caps_toggle";
