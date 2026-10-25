@@ -93,8 +93,11 @@ in {
 
   networking.hostId = "8425e349";
   networking.networkmanager.enable = true;
-  # Allow the dev backend (uvicorn :8000) to be reached from a phone on the LAN.
-  networking.firewall.allowedTCPPorts = [ 8000 ];
+  # Allow dev servers to be reached from a phone on the LAN:
+  #   8000  uvicorn backend
+  #   5173  vite, which serves the murmuration pages in dev
+  #   8443  murmuration's own server, which vite proxies sockets and audio to
+  networking.firewall.allowedTCPPorts = [ 8000 5173 8443 ];
 
   services.tailscale = {
     enable = true;
