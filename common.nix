@@ -265,9 +265,35 @@ in {
     xautolock
     system-config-printer
     ruby-lsp
-    ruby
-    rubyPackages.rubocop
-    rubyPackages.rubocop-performance
+    # ruby-lsp compiles native gems (io-console, prism, ...) into its
+    # composed bundle at startup, so a C toolchain must be on PATH.
+    gcc
+    gnumake
+    # One gem environment so `rubocop` can load the plugins that project
+    # .rubocop.yml files declare — separate rubyPackages.* entries in
+    # systemPackages don't share a GEM_PATH, so rubocop never saw them.
+    # rubocop-rails and rubocop-rake aren't in nixpkgs; build them from
+    # rubygems.org, pinned to the versions gresb-reports locks.
+    (ruby.withPackages (
+      ps: with ps; [
+        rubocop
+        rubocop-performance
+        activesupport # rubocop-rails runtime dep
+        rack # rubocop-rails runtime dep
+        (pkgs.buildRubyGem {
+          inherit (pkgs) ruby;
+          gemName = "rubocop-rails";
+          version = "2.32.0";
+          source.sha256 = "sha256-n8xiPIci/nHoNemcShi3QLWw0/tpkV1/B3fwB5SzBJA=";
+        })
+        (pkgs.buildRubyGem {
+          inherit (pkgs) ruby;
+          gemName = "rubocop-rake";
+          version = "0.7.1";
+          source.sha256 = "sha256-N5fytoEMPp33N2wm1fRPNHXtpZ6xrcOOb2Ls8CfLrk0=";
+        })
+      ]
+    ))
     age
     htop
     nixd
