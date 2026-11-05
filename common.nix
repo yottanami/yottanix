@@ -20,31 +20,26 @@ let
         exit 1
       fi
 
-      capture_prefix="alsa_input.usb-Audient_Audient_iD14-00.pro-input-0:capture_AUX"
-      playback_ports=(
-        "alsa_output.usb-Audient_Audient_iD14-00.pro-output-0:playback_AUX0"
-        "alsa_output.usb-Audient_Audient_iD14-00.pro-output-0:playback_AUX1"
-      )
+      pw_link="${pkgs.pipewire}/bin/pw-link"
 
-      capture_ports=()
-      available_ports="$(${pkgs.pipewire}/bin/pw-link -o)"
+      # Input 2 is the front-panel combo input the synth is plugged into.
+      # Under the current PipeWire UCM "HiFi" profile it is the raw device's
+      # second capture channel. Match on the stable ":capture_AUX1" suffix so
+      # a device-node rename (e.g. another profile change) does not silently
+      # break this again. (The old names were "...pro-input-0:capture_AUX1".)
+      capture_port="$("$pw_link" -o | grep -iE ':capture_AUX1$' | grep -i id14 | head -n1 || true)"
 
-      for index in 0 1 2 3 4 5 6 7 8 9 10 11; do
-        port="''${capture_prefix}''${index}"
-        if printf '%s\n' "$available_ports" | grep -qxF "$port"; then
-          capture_ports+=("$port")
-        fi
-      done
+      # Line output = the studio monitors, left and right.
+      mapfile -t playback_ports < <("$pw_link" -i | grep -iE 'id14.*line.*:playback_f[lr]$' || true)
 
-      if [[ ''${#capture_ports[@]} -eq 0 ]]; then
-        echo "No Audient iD14 capture ports were found." >&2
+      if [[ -z "$capture_port" ]]; then
+        echo "audient-monitor: iD14 input 2 capture port not found (is the interface connected?)." >&2
         exit 1
       fi
 
-      # With ADAT attached the iD14 exposes 12 capture channels:
-      # 10 physical inputs followed by 2 loopback channels.
-      if [[ ''${#capture_ports[@]} -ge 12 ]]; then
-        capture_ports=("''${capture_ports[@]:0:10}")
+      if [[ ''${#playback_ports[@]} -eq 0 ]]; then
+        echo "audient-monitor: iD14 line-output ports not found." >&2
+        exit 1
       fi
 
       pw_link_args=()
@@ -52,10 +47,11 @@ let
         pw_link_args=(-d)
       fi
 
-      for capture_port in "''${capture_ports[@]}"; do
-        for playback_port in "''${playback_ports[@]}"; do
-          ${pkgs.pipewire}/bin/pw-link "''${pw_link_args[@]}" "$capture_port" "$playback_port" || true
-        done
+      # pw-link is idempotent enough for a toggle: linking an existing link or
+      # unlinking a missing one just prints a notice and exits non-zero, so
+      # swallow that instead of letting errexit abort the loop.
+      for playback_port in "''${playback_ports[@]}"; do
+        "$pw_link" "''${pw_link_args[@]}" "$capture_port" "$playback_port" || true
       done
     '';
   };
