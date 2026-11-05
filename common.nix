@@ -9,50 +9,96 @@ let
     ${pkgs.procps}/bin/pkill xautolock || true
   '';
 
+  # Hardware monitoring for the Audient iD14 (MkII, USB 2708:0008).
+  #
+  # The iD14 has an on-board DSP mixer; raising an input's fader in its "Main
+  # Mix" sends that input straight to the monitor / line outputs with zero
+  # latency. There is no official Linux tool, so this reproduces the single USB
+  # control transfer MixiD's set_channel_volume() issues: bmRequestType 0x21,
+  # bRequest SET_CUR (0x1), wValue 0x0100 + chan*6 {,+1}, wIndex 0x3c00 | the
+  # spare vendor/DFU interface. Verified on this MkII: the firmware accepts the
+  # request on that spare interface, so snd-usb-audio keeps the audio
+  # interfaces and playback keeps running. chan is 0-indexed, input 2 == 1.
+  # (MixiD itself is GUI-only; mixid is still installed for interactive use.)
+  audientIdmonSrc = pkgs.writeText "audient-idmon.c" ''
+    #include <libusb.h>
+    #include <stdint.h>
+    #include <stdio.h>
+    #include <stdlib.h>
+
+    static uint16_t float_to_u16(float v) { return (uint16_t)(-32768 + 32767 * v); }
+
+    int main(int argc, char **argv) {
+      if (argc < 2) { fprintf(stderr, "usage: audient-idmon <level 0..1> [chan]\n"); return 2; }
+      float level = (float)atof(argv[1]);
+      int chan = (argc >= 3) ? atoi(argv[2]) : 1;   /* input 2 == chan 1 */
+      if (level < 0) level = 0;
+      if (level > 1) level = 1;
+
+      libusb_context *ctx = NULL;
+      if (libusb_init(&ctx) != 0) { fprintf(stderr, "libusb_init failed\n"); return 1; }
+
+      libusb_device_handle *h = libusb_open_device_with_vid_pid(ctx, 0x2708, 0x0008);
+      if (!h) { fprintf(stderr, "iD14 MkII (2708:0008) not found / not accessible\n"); return 1; }
+
+      int iface = -1;
+      struct libusb_config_descriptor *cfg;
+      if (libusb_get_active_config_descriptor(libusb_get_device(h), &cfg) == 0) {
+        for (int i = 0; i < cfg->bNumInterfaces; i++) {
+          const struct libusb_interface_descriptor *a = &cfg->interface[i].altsetting[0];
+          if (a->bInterfaceClass == LIBUSB_CLASS_APPLICATION ||
+              a->bInterfaceClass == LIBUSB_CLASS_VENDOR_SPEC) { iface = a->bInterfaceNumber; break; }
+        }
+        libusb_free_config_descriptor(cfg);
+      }
+      if (iface < 0) { iface = 0; libusb_set_auto_detach_kernel_driver(h, 1); }
+
+      if (libusb_claim_interface(h, iface) != 0) {
+        fprintf(stderr, "claim interface %d failed\n", iface);
+        libusb_close(h); libusb_exit(ctx); return 1;
+      }
+
+      uint16_t vol = float_to_u16(level);
+      int r1 = libusb_control_transfer(h, 0x21, 0x1, 0x0100 + (chan * 6),     0x3c00 | iface, (unsigned char *)&vol, 2, 1000);
+      int r2 = libusb_control_transfer(h, 0x21, 0x1, 0x0100 + (chan * 6) + 1, 0x3c00 | iface, (unsigned char *)&vol, 2, 1000);
+
+      libusb_release_interface(h, iface);
+      libusb_close(h); libusb_exit(ctx);
+      if (r1 < 0 || r2 < 0) {
+        fprintf(stderr, "control transfer failed: %s\n", libusb_error_name(r1 < 0 ? r1 : r2));
+        return 1;
+      }
+      return 0;
+    }
+  '';
+
+  audientIdmon = pkgs.runCommandCC "audient-idmon" {
+    nativeBuildInputs = [ pkgs.pkg-config ];
+    buildInputs = [ pkgs.libusb1 ];
+  } ''
+    mkdir -p "$out/bin"
+    $CC -O2 -o "$out/bin/audient-idmon" ${audientIdmonSrc} $(pkg-config --cflags --libs libusb-1.0)
+  '';
+
   audientMonitor = pkgs.writeShellApplication {
     name = "audient-monitor";
-    runtimeInputs = with pkgs; [ pipewire gnugrep ];
+    runtimeInputs = [ audientIdmon ];
     text = ''
       set -euo pipefail
 
-      if [[ $# -ne 1 || ( "$1" != "on" && "$1" != "off" ) ]]; then
-        echo "usage: audient-monitor on|off" >&2
+      if [[ $# -lt 1 || $# -gt 2 || ( "$1" != "on" && "$1" != "off" ) ]]; then
+        echo "usage: audient-monitor on|off [level 0..1]" >&2
         exit 1
       fi
 
-      pw_link="${pkgs.pipewire}/bin/pw-link"
-
-      # Input 2 is the front-panel combo input the synth is plugged into.
-      # Under the current PipeWire UCM "HiFi" profile it is the raw device's
-      # second capture channel. Match on the stable ":capture_AUX1" suffix so
-      # a device-node rename (e.g. another profile change) does not silently
-      # break this again. (The old names were "...pro-input-0:capture_AUX1".)
-      capture_port="$("$pw_link" -o | grep -iE ':capture_AUX1$' | grep -i id14 | head -n1 || true)"
-
-      # Line output = the studio monitors, left and right.
-      mapfile -t playback_ports < <("$pw_link" -i | grep -iE 'id14.*line.*:playback_f[lr]$' || true)
-
-      if [[ -z "$capture_port" ]]; then
-        echo "audient-monitor: iD14 input 2 capture port not found (is the interface connected?)." >&2
-        exit 1
+      # Input 2 (the synth) is channel index 1 in the iD14 Main Mix. "on"
+      # defaults to 0.80 (the level we settled on); "off" drops it to 0.
+      level=0
+      if [[ "$1" == "on" ]]; then
+        level="''${2:-0.80}"
       fi
 
-      if [[ ''${#playback_ports[@]} -eq 0 ]]; then
-        echo "audient-monitor: iD14 line-output ports not found." >&2
-        exit 1
-      fi
-
-      pw_link_args=()
-      if [[ "$1" == "off" ]]; then
-        pw_link_args=(-d)
-      fi
-
-      # pw-link is idempotent enough for a toggle: linking an existing link or
-      # unlinking a missing one just prints a notice and exits non-zero, so
-      # swallow that instead of letting errexit abort the loop.
-      for playback_port in "''${playback_ports[@]}"; do
-        "$pw_link" "''${pw_link_args[@]}" "$capture_port" "$playback_port" || true
-      done
+      audient-idmon "$level" 1
     '';
   };
 
