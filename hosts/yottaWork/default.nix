@@ -19,7 +19,6 @@
     saml2aws
     slack
     kazam
-    obs-studio
     jetbrains.idea
     firefox
     typescript
