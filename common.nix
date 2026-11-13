@@ -91,13 +91,19 @@ let
         exit 1
       fi
 
-      # Input 2 (the synth) is channel index 1 in the iD14 Main Mix. "on"
-      # defaults to 0.80 (the level we settled on); "off" drops it to 0.
+      # Inputs 1 and 2 are channel indices 0 and 1 in the iD14 Main Mix.
+      # Raise both so a mic or synth on either front-panel combo input is
+      # monitored at zero latency. The old pw-link loopback fed every capture
+      # input to the line out; narrowing the hardware mix to input 2 alone
+      # left anything on input 1 audible only through OBS's software monitor,
+      # whose resampling made it sound wrong. "on" defaults to 0.80 (the level
+      # we settled on); "off" drops both to 0.
       level=0
       if [[ "$1" == "on" ]]; then
         level="''${2:-0.80}"
       fi
 
+      audient-idmon "$level" 0
       audient-idmon "$level" 1
     '';
   };
