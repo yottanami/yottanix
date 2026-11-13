@@ -178,6 +178,16 @@ in {
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
   services.xserver.enable = true;
+  # The Elgato Prompter is a DisplayLink USB display (vendor 17e9), not a plain
+  # HDMI/DP monitor: it only lights up once the proprietary DisplayLink driver +
+  # evdi module feed it a video stream.  Listing "displaylink" here pulls in the
+  # driver, the evdi kernel module, and the dlm.service.  "modesetting" stays
+  # first so the Intel GPU keeps driving the internal panel.  The driver is
+  # behind a click-through EULA, so Nix can't fetch it: download the Linux zip
+  # from the Synaptics/DisplayLink site once and register it with
+  #   nix-store --add-fixed sha256 DisplayLink_Ubuntu_<version>.zip
+  # (the build prints the exact filename it wants if it's missing).
+  services.xserver.videoDrivers = [ "modesetting" "displaylink" ];
   # xfce4-power-manager (bundled with noteditor) talks to UPower over D-Bus
   # for battery/lid/brightness handling, so the daemon must be running.
   services.upower.enable = true;
