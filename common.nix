@@ -191,6 +191,15 @@ in {
   # xfce4-power-manager (bundled with noteditor) talks to UPower over D-Bus
   # for battery/lid/brightness handling, so the daemon must be running.
   services.upower.enable = true;
+  # The EXWM session has no XFCE session manager, so nothing registers the
+  # xfconf D-Bus service and xfconfd never autostarts.  Without it
+  # xfce4-power-manager can't read its settings and silently falls back to
+  # compiled defaults (e.g. it keeps a "handle-lid-switch" inhibitor and does
+  # nothing on lid close, so the logind HandleLidSwitch policy below never
+  # runs).  Registering the service makes xfconfd D-Bus-activatable so the
+  # power manager honors xfconf, including the logind-handle-lid-switch=true
+  # that noteditor sets.
+  services.dbus.packages = [ pkgs.xfconf ];
   programs.noteditor.enable = true;
   programs.noteditor.package = inputs.noteditor.packages.x86_64-linux.default;
   programs.noteditor.dunstBrowser = "${pkgs.brave}/bin/brave --new-tab";
@@ -367,6 +376,8 @@ in {
     # `adb` for Flutter on-device dev. systemd (>=258) sets udev uaccess rules
     # automatically, so no `programs.adb`/`adbusers` group is needed anymore.
     android-tools
+    # Remote desktop client (open-source TeamViewer/AnyDesk alternative).
+    rustdesk
   ];
 
   programs.udevil.enable = true;
