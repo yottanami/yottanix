@@ -32,6 +32,7 @@
     aider-chat-full
     awscli2
     terragrunt
+    obs-cmd # macropad: drive OBS (scene switch, record toggle) over obs-websocket
   ];
 
   programs.obs-studio = {
