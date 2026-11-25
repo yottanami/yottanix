@@ -251,6 +251,14 @@ in {
     };
   };
 
+  # i3lock authenticates through PAM service "i3lock".  Without this there is
+  # no /etc/pam.d/i3lock, so PAM falls back to "other", whose auth stack is
+  # pam_deny: it rejects every password, correct or not, and the screen can
+  # never be unlocked.  An empty service generates the standard NixOS auth
+  # stack (pam_unix via the setuid unix_chkpwd helper), which is all i3lock
+  # needs since it is not setuid.
+  security.pam.services.i3lock = { };
+
   services.libinput.enable = true;
   security.rtkit.enable = true;
 
