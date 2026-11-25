@@ -191,15 +191,22 @@ in {
   # xfce4-power-manager (bundled with noteditor) talks to UPower over D-Bus
   # for battery/lid/brightness handling, so the daemon must be running.
   services.upower.enable = true;
-  # The EXWM session has no XFCE session manager, so nothing registers the
-  # xfconf D-Bus service and xfconfd never autostarts.  Without it
-  # xfce4-power-manager can't read its settings and silently falls back to
-  # compiled defaults (e.g. it keeps a "handle-lid-switch" inhibitor and does
-  # nothing on lid close, so the logind HandleLidSwitch policy below never
-  # runs).  Registering the service makes xfconfd D-Bus-activatable so the
-  # power manager honors xfconf, including the logind-handle-lid-switch=true
-  # that noteditor sets.
-  services.dbus.packages = [ pkgs.xfconf ];
+  # The EXWM session has no XFCE session manager, so nothing sets up xfconf.
+  # xfce4-power-manager reads its settings (lid action, logind-handle-lid-switch)
+  # from xfconfd over D-Bus; without it it falls back to compiled defaults, keeps
+  # a "handle-lid-switch" inhibitor and does nothing on lid close, so the logind
+  # HandleLidSwitch policy below never runs.
+  #
+  # xfconf ships its D-Bus service file with `SystemdService=xfconfd.service`, so
+  # the dbus-broker we use will ONLY activate it through that systemd *user* unit.
+  # Registering just the service file (services.dbus.packages = [ pkgs.xfconf ])
+  # is not enough: the unit itself is missing and activation fails with
+  # "Activation request for 'org.xfce.Xfconf' failed: The systemd unit
+  # 'xfconfd.service' could not be found", so xfconfd never starts.
+  # programs.xfconf.enable installs BOTH the D-Bus service file and the systemd
+  # user unit (services.dbus.packages + systemd.packages), so xfconfd is actually
+  # activatable and the logind-handle-lid-switch=true that noteditor sets sticks.
+  programs.xfconf.enable = true;
   programs.noteditor.enable = true;
   programs.noteditor.package = inputs.noteditor.packages.x86_64-linux.default;
   programs.noteditor.dunstBrowser = "${pkgs.brave}/bin/brave --new-tab";
@@ -221,6 +228,25 @@ in {
       Type = "simple";
       ExecStartPre = xautolockCleanup;
       ExecStart = "${pkgs.xautolock}/bin/xautolock -time 10 -locker ${xautolockLocker}";
+      Restart = "always";
+    };
+  };
+
+  # Lock the screen before the machine sleeps.  xss-lock listens for logind's
+  # "lock session" and PrepareForSleep signals, takes a delay inhibitor and
+  # runs i3lock *before* the suspend goes through (--transfer-sleep-lock hands
+  # that inhibitor to i3lock), so on resume the lock screen is already up.
+  # This is the suspend/lid-close locker; xautolock above still covers idle.
+  # Without it nothing locks on suspend, and xfce4-power-manager's own
+  # lock-on-suspend only prints "none of the screen lock tools ran
+  # successfully" because its built-in locker list knows nothing about i3lock.
+  systemd.user.services.xss-lock = {
+    description = "Lock the screen with i3lock before the system sleeps";
+    after = [ "graphical-session.target" ];
+    wantedBy = [ "default.target" ];
+    serviceConfig = {
+      Type = "simple";
+      ExecStart = "${pkgs.xss-lock}/bin/xss-lock --transfer-sleep-lock -- ${pkgs.i3lock}/bin/i3lock --nofork";
       Restart = "always";
     };
   };
@@ -330,6 +356,8 @@ in {
     libuv
     cifs-utils
     xautolock
+    xss-lock
+    i3lock
     system-config-printer
     ruby-lsp
     # ruby-lsp compiles native gems (io-console, prism, ...) into its
