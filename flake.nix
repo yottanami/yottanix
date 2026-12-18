@@ -7,14 +7,15 @@
     sops-nix.url  = "github:Mic92/sops-nix";
     sops-nix.inputs.nixpkgs.follows = "nixpkgs";
 
-    noteditor.url = "path:/home/yottanami/src/personal/noteditor";
+    # To build from the local checkout instead:
+    #   sudo nixos-rebuild switch --flake .#<host> --override-input noteditor path:/home/yottanami/src/personal/noteditor
+    noteditor.url = "github:yottanami/noteditor";
     noteditor.inputs.nixpkgs.follows = "nixpkgs";
   };
 
   outputs = { self, nixpkgs, ... }@inputs:
     let
       mkHost = hostPath: nixpkgs.lib.nixosSystem {
-        system = "x86_64-linux";
         modules = [ hostPath ];
         specialArgs = { inherit inputs; }; # Pass inputs to host modules
       };

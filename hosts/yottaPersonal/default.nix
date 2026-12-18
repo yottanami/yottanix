@@ -22,6 +22,9 @@
   environment.variables.XCURSOR_SIZE = "48";
 
   services.desktopManager.gnome.enable = true;
+  # GNOME turns on its own SSH agent (gcr-ssh-agent), and nixpkgs refuses it
+  # alongside common.nix's programs.ssh.startAgent: keep the one common.nix starts.
+  services.gnome.gcr-ssh-agent.enable = false;
 
   services.xserver.xkb.layout = "usnum,ir";
   services.xserver.xkb.options = "grp:alt_caps_toggle,lv3:ralt_switch";
