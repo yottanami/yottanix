@@ -69,11 +69,19 @@ the repo, so it's added from inside the VM.
    cp /etc/nixos/hardware-configuration.nix hosts/yottaVM/
    git add hosts/yottaVM/hardware-configuration.nix
    ```
-4. Register the DisplayLink driver zip in the VM's store, as on the laptops
-   (`common.nix` builds the driver; the build prints the exact file name it
-   wants if it's missing):
+4. Put the DisplayLink driver zip in the VM's store, as on the laptops:
+   `common.nix` builds the driver, and its EULA keeps Nix from fetching it.
+   The store path depends on the file's name, so it must be the name the
+   build asks for (`displaylink-620.zip` on the current nixpkgs; the error
+   message names it if that changes). Either download it under that name:
    ```sh
-   nix-store --add-fixed sha256 DisplayLink_Ubuntu_<version>.zip
+   nix-prefetch-url --name displaylink-620.zip https://www.synaptics.com/sites/default/files/exe_files/2025-09/DisplayLink%20USB%20Graphics%20Software%20for%20Ubuntu6.2-EXE.zip
+   ```
+   or, with the zip already downloaded from the Synaptics site, rename it
+   and add it:
+   ```sh
+   mv "DisplayLink USB Graphics Software for Ubuntu6.2-EXE.zip" displaylink-620.zip
+   nix-prefetch-url file://$PWD/displaylink-620.zip
    ```
 5. Switch:
    ```sh
