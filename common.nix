@@ -208,16 +208,10 @@ in {
   # activatable and the logind-handle-lid-switch=true that noteditor sets sticks.
   programs.xfconf.enable = true;
   programs.noteditor.enable = true;
-  programs.noteditor.package = inputs.noteditor.packages.x86_64-linux.default;
-  programs.noteditor.dunstBrowser = "${pkgs.brave}/bin/brave --new-tab";
-
-  # Default applications the noteditor WM launches via its app keybindings
-  # (s-x terminal, s-b browser, s-m music).  The WM reads these env vars, so it
-  # stays generic and the choice of program lives here in the host config.
-  environment.sessionVariables = {
-    TERMINAL = "alacritty";
-    BROWSER = "brave";
-    MUSIC_PLAYER = "spotify";
+  programs.noteditor.apps = {
+    browser = "brave";
+    terminal = "alacritty";
+    mediaPlayer = "spotify";
   };
 
   systemd.user.services.xautolock = {
@@ -463,6 +457,9 @@ in {
   '';
 
   nixpkgs.overlays = [
+    # pkgs.noteditor, which programs.noteditor's package defaults to.
+    inputs.noteditor.overlays.default
+
     (final: prev: {
       udevil = prev.udevil.overrideAttrs (_: {
         postInstall = ''
