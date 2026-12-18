@@ -69,6 +69,9 @@ the repo, so it's added from inside the VM.
    cp /etc/nixos/hardware-configuration.nix hosts/yottaVM/
    git add hosts/yottaVM/hardware-configuration.nix
    ```
+   Leave it staged, but don't commit it: the generated file stays out of
+   the repo. A plain `git commit` in this checkout would include it, so
+   commit other changes here with their paths (`git commit flake.lock`).
 4. Put the DisplayLink driver zip in the VM's store, as on the laptops:
    `common.nix` builds the driver, and its EULA keeps Nix from fetching it.
    The store path depends on the file's name, so it must be the name the
