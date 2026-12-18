@@ -23,6 +23,12 @@
       nixosConfigurations = {
         yottapersonal = mkHost ./hosts/yottaPersonal;
         yottawork = mkHost ./hosts/yottaWork;
+      }
+      # The VM's hardware-configuration.nix is generated inside the VM and
+      # never committed, so yottavm only exists once it's been copied in
+      # and `git add`ed; without it the other hosts still evaluate.
+      // nixpkgs.lib.optionalAttrs (builtins.pathExists ./hosts/yottaVM/hardware-configuration.nix) {
+        yottavm = mkHost ./hosts/yottaVM;
       };
     };
 }
