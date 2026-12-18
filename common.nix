@@ -232,32 +232,41 @@ in {
     };
   };
 
+  # slock verifies the password by reading the shadow hash directly, so it must
+  # run setuid root.  programs.slock.enable installs it and generates the setuid
+  # wrapper at ${config.security.wrapperDir}/slock.  This deliberately does NOT
+  # go through PAM: i3lock had a working PAM service ("i3lock") and still
+  # rejected every (correct) password, leaving the screen permanently locked, so
+  # we sidestep PAM entirely.
+  programs.slock.enable = true;
+
   # Lock the screen before the machine sleeps.  xss-lock listens for logind's
   # "lock session" and PrepareForSleep signals, takes a delay inhibitor and
-  # runs i3lock *before* the suspend goes through (--transfer-sleep-lock hands
-  # that inhibitor to i3lock), so on resume the lock screen is already up.
-  # This is the suspend/lid-close locker; xautolock above still covers idle.
-  # Without it nothing locks on suspend, and xfce4-power-manager's own
-  # lock-on-suspend only prints "none of the screen lock tools ran
-  # successfully" because its built-in locker list knows nothing about i3lock.
+  # runs the locker before the suspend goes through, so on resume the lock
+  # screen is already up.  This is the suspend/lid-close locker; xautolock above
+  # still covers idle.  Without it nothing locks on suspend, and
+  # xfce4-power-manager's own lock-on-suspend only prints "none of the screen
+  # lock tools ran successfully" because its built-in locker list knows nothing
+  # about slock.
+  #
+  # Two deliberate choices:
+  #   * Call the setuid wrapper, not ${pkgs.slock}/bin/slock, or slock cannot
+  #     read the shadow file and no password unlocks it (the i3lock symptom).
+  #   * No --transfer-sleep-lock: slock does not understand XSS_SLEEP_LOCK_FD and
+  #     would hold the sleep inhibitor open for its whole lifetime, blocking
+  #     suspend until you unlocked.  slock maps its window within milliseconds,
+  #     well before the suspend transition finishes, so the screen is still
+  #     covered on resume.
   systemd.user.services.xss-lock = {
-    description = "Lock the screen with i3lock before the system sleeps";
+    description = "Lock the screen with slock before the system sleeps";
     after = [ "graphical-session.target" ];
     wantedBy = [ "default.target" ];
     serviceConfig = {
       Type = "simple";
-      ExecStart = "${pkgs.xss-lock}/bin/xss-lock --transfer-sleep-lock -- ${pkgs.i3lock}/bin/i3lock --nofork";
+      ExecStart = "${pkgs.xss-lock}/bin/xss-lock -- ${config.security.wrapperDir}/slock";
       Restart = "always";
     };
   };
-
-  # i3lock authenticates through PAM service "i3lock".  Without this there is
-  # no /etc/pam.d/i3lock, so PAM falls back to "other", whose auth stack is
-  # pam_deny: it rejects every password, correct or not, and the screen can
-  # never be unlocked.  An empty service generates the standard NixOS auth
-  # stack (pam_unix via the setuid unix_chkpwd helper), which is all i3lock
-  # needs since it is not setuid.
-  security.pam.services.i3lock = { };
 
   services.libinput.enable = true;
   security.rtkit.enable = true;
@@ -365,7 +374,6 @@ in {
     cifs-utils
     xautolock
     xss-lock
-    i3lock
     system-config-printer
     ruby-lsp
     # ruby-lsp compiles native gems (io-console, prism, ...) into its
@@ -445,6 +453,13 @@ in {
 
   services.udev.extraRules = ''
     SUBSYSTEM=="usb", ATTR{idVendor}=="2708", MODE="0660", GROUP="audio"
+    # M-Flasher: JieLi download mode (USB disk "WL8x UBOOT1.00", 4C4A:8057).
+    # `uaccess` gives the logged-in user an ACL on the SCSI-generic node so
+    # M-Flasher reaches the unit without root or the `disk' group. The second
+    # rule is for a build with the `usb' feature (libusb). See
+    # ~/src/personal/m-flasher/linux/70-m-flasher.rules.
+    SUBSYSTEM=="scsi_generic", ATTRS{idVendor}=="4c4a", ATTRS{idProduct}=="8057", TAG+="uaccess"
+    SUBSYSTEM=="usb", ATTR{idVendor}=="4c4a", ATTR{idProduct}=="8057", TAG+="uaccess"
   '';
 
   nixpkgs.overlays = [
