@@ -184,9 +184,12 @@ in {
   # driver, the evdi kernel module, and the dlm.service.  "modesetting" stays
   # first so the Intel GPU keeps driving the internal panel.  The driver is
   # behind a click-through EULA, so Nix can't fetch it: download the Linux zip
-  # from the Synaptics/DisplayLink site once and register it with
-  #   nix-store --add-fixed sha256 DisplayLink_Ubuntu_<version>.zip
-  # (the build prints the exact filename it wants if it's missing).
+  # from the Synaptics/DisplayLink site once, rename it to the name nixpkgs
+  # expects (the store path depends on it), and register it:
+  #   mv <downloaded zip> displaylink-620.zip
+  #   nix-store --add-fixed sha256 displaylink-620.zip
+  # displaylink-620.zip is the name for the pinned nixpkgs; if it changes, the
+  # build prints the exact filename it wants when it's missing.
   services.xserver.videoDrivers = [ "modesetting" "displaylink" ];
   # xfce4-power-manager (bundled with noteditor) talks to UPower over D-Bus
   # for battery/lid/brightness handling, so the daemon must be running.
