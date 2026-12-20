@@ -45,11 +45,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797618933,
-        "narHash": "sha256-NXyb51sjzJsIfyc8cEDgvGl92iAVq6XNlsE+32I0uLQ=",
+        "lastModified": 1797780198,
+        "narHash": "sha256-M2PSlzvfYlR7r/C+tZE/me1j5ag7SPUzSLLz2BvAuhM=",
         "owner": "yottanami",
         "repo": "noteditor",
-        "rev": "f7049d09a55823c600f7e36a273c39927bc2f589",
+        "rev": "3b3b32499c30274f8d96a098477858ecaca4cbaf",
         "type": "github"
       },
       "original": {
