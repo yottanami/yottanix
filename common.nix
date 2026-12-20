@@ -463,6 +463,14 @@ in {
     # pkgs.noteditor, which programs.noteditor's package defaults to.
     inputs.noteditor.overlays.default
 
+    # noteditor 0.3.0's TypeScript plugins want `typescript_5' (newer nixpkgs
+    # has TypeScript 7 as `typescript', with no tsserver). The nixpkgs pinned
+    # here has no `typescript_5', but its `typescript' is 5.9, so that one
+    # stands in. Gone by itself once nixpkgs has `typescript_5' (ideas#1183).
+    (final: prev: prev.lib.optionalAttrs (!(prev ? typescript_5)) {
+      typescript_5 = prev.typescript;
+    })
+
     (final: prev: {
       udevil = prev.udevil.overrideAttrs (_: {
         postInstall = ''
