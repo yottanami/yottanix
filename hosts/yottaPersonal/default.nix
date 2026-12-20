@@ -36,4 +36,12 @@
     languages = [ "eng" ];
     symbolsFile = ../../xkb/usnum.xkb;
   };
+
+  # The Elgato Prompter is a DisplayLink USB display (vendor 17e9), not a plain
+  # HDMI/DP monitor: it only lights up once the proprietary DisplayLink driver +
+  # evdi module feed it a video stream.  Listing "displaylink" pulls in the
+  # driver, the evdi kernel module, and the dlm.service.  "modesetting" stays
+  # first so the Intel GPU keeps driving the internal panel.  The driver
+  # downloads itself (the overlay in common.nix, ideas#1186).
+  services.xserver.videoDrivers = [ "modesetting" "displaylink" ];
 }

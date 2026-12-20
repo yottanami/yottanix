@@ -50,6 +50,15 @@ point it at the local checkout for one build, without touching `flake.lock`:
 sudo nixos-rebuild switch --flake .#yottapersonal --override-input noteditor path:/home/yottanami/src/personal/noteditor
 ```
 
+## DisplayLink on the laptops
+
+`yottapersonal` and `yottawork` turn on the DisplayLink driver (for the
+Elgato Prompter); `yottavm` doesn't. The driver downloads itself from
+Synaptics during the build, through an overlay in `common.nix`, so nothing
+needs adding to the store by hand. Using it means accepting the DisplayLink
+licence. If Synaptics moves or replaces the file, the build stops with a 404
+or a hash mismatch; the comment next to the overlay says what to update.
+
 ## Set up the VM host
 
 `yottavm` only exists once the VM's own `hardware-configuration.nix` is in
@@ -72,21 +81,7 @@ the repo, so it's added from inside the VM.
    Leave it staged, but don't commit it: the generated file stays out of
    the repo. A plain `git commit` in this checkout would include it, so
    commit other changes here with their paths (`git commit flake.lock`).
-4. Put the DisplayLink driver zip in the VM's store, as on the laptops:
-   `common.nix` builds the driver, and its EULA keeps Nix from fetching it.
-   The store path depends on the file's name, so it must be the name the
-   build asks for (`displaylink-620.zip` on the current nixpkgs; the error
-   message names it if that changes). Either download it under that name:
-   ```sh
-   nix-prefetch-url --name displaylink-620.zip https://www.synaptics.com/sites/default/files/exe_files/2025-09/DisplayLink%20USB%20Graphics%20Software%20for%20Ubuntu6.2-EXE.zip
-   ```
-   or, with the zip already downloaded from the Synaptics site, rename it
-   and add it:
-   ```sh
-   mv "DisplayLink USB Graphics Software for Ubuntu6.2-EXE.zip" displaylink-620.zip
-   nix-prefetch-url file://$PWD/displaylink-620.zip
-   ```
-5. Switch:
+4. Switch:
    ```sh
    sudo nixos-rebuild switch --flake .#yottavm
    ```
