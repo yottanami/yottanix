@@ -178,19 +178,9 @@ in {
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
   services.xserver.enable = true;
-  # The Elgato Prompter is a DisplayLink USB display (vendor 17e9), not a plain
-  # HDMI/DP monitor: it only lights up once the proprietary DisplayLink driver +
-  # evdi module feed it a video stream.  Listing "displaylink" here pulls in the
-  # driver, the evdi kernel module, and the dlm.service.  "modesetting" stays
-  # first so the Intel GPU keeps driving the internal panel.  The driver is
-  # behind a click-through EULA, so Nix can't fetch it: download the Linux zip
-  # from the Synaptics/DisplayLink site once, rename it to the name nixpkgs
-  # expects (the store path depends on it), and register it:
-  #   mv <downloaded zip> displaylink-620.zip
-  #   nix-store --add-fixed sha256 displaylink-620.zip
-  # displaylink-620.zip is the name for the pinned nixpkgs; if it changes, the
-  # build prints the exact filename it wants when it's missing.
-  services.xserver.videoDrivers = [ "modesetting" "displaylink" ];
+  # DisplayLink (the Elgato Prompter) is turned on per host, in
+  # hosts/yottaPersonal and hosts/yottaWork; its driver comes from the overlay
+  # below (ideas#1186).
   # xfce4-power-manager (bundled with noteditor) talks to UPower over D-Bus
   # for battery/lid/brightness handling, so the daemon must be running.
   services.upower.enable = true;
@@ -467,6 +457,29 @@ in {
     # has TypeScript 7 as `typescript', with no tsserver). The nixpkgs pinned
     # here has no `typescript_5', but its `typescript' is 5.9, so that one
     # stands in. Gone by itself once nixpkgs has `typescript_5' (ideas#1183).
+    # The DisplayLink driver, downloaded instead of added to the store by hand
+    # (ideas#1186). nixpkgs uses requireFile because of the click-through
+    # EULA; using this overlay means the owner accepts the DisplayLink licence
+    # for their own machines. The zip is never in this repo, which is public,
+    # and the licence doesn't allow redistributing it. Same name and hash as
+    # nixpkgs' requireFile, so it's the same store path. Only hosts that list
+    # displaylink in services.xserver.videoDrivers build it.
+    # If the download breaks, the build fails loudly: a 404, or a hash
+    # mismatch if Synaptics replaces the file. Then take the new link from
+    # Synaptics' Ubuntu driver page
+    # (https://www.synaptics.com/products/displaylink-usb-graphics-software-ubuntu-62)
+    # and update url and hash; if nixpkgs moves to a new driver version, also
+    # the name, which must be the one its requireFile asks for.
+    (final: prev: {
+      displaylink = prev.displaylink.overrideAttrs (_: {
+        src = prev.fetchurl {
+          name = "displaylink-620.zip";
+          url = "https://www.synaptics.com/sites/default/files/exe_files/2025-09/DisplayLink%20USB%20Graphics%20Software%20for%20Ubuntu6.2-EXE.zip";
+          hash = "sha256-JQO7eEz4pdoPkhcn9tIuy5R4KyfsCniuw6eXw/rLaYE=";
+        };
+      });
+    })
+
     (final: prev: prev.lib.optionalAttrs (!(prev ? typescript_5)) {
       typescript_5 = prev.typescript;
     })
