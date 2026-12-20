@@ -21,4 +21,7 @@
   # Lets the host shut down, reboot and freeze the guest cleanly
   # (virsh shutdown, snapshots) instead of pulling the plug.
   services.qemuGuest.enable = true;
+  # SPICE agent: shared clipboard and resizing the display with the window,
+  # in UTM and virt-manager.
+  services.spice-vdagentd.enable = true;
 }

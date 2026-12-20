@@ -1,6 +1,14 @@
 { config, pkgs, lib, inputs, ... }:
 
 let
+  # Packages that build for this machine. The aarch64 VM (UTM on the M1 Mac,
+  # ideas#1189) can't have the x86_64-only ones (spotify, plexamp, via, ...);
+  # on the laptops this keeps every package, so the lists below stay whole
+  # and new entries are covered too.
+  onHost = lib.filter (lib.meta.availableOn pkgs.stdenv.hostPlatform);
+  # noteditor's media player: spotify where it builds, mpv elsewhere.
+  spotifyOnHost = lib.meta.availableOn pkgs.stdenv.hostPlatform pkgs.spotify;
+
   xautolockLocker = pkgs.writeShellScript "xautolock-locker" ''
     exec ${pkgs.lightdm}/bin/dm-tool lock
   '';
@@ -204,7 +212,7 @@ in {
   programs.noteditor.apps = {
     browser = "brave";
     terminal = "alacritty";
-    mediaPlayer = "spotify";
+    mediaPlayer = if spotifyOnHost then "spotify" else "mpv";
   };
 
   systemd.user.services.xautolock = {
@@ -298,7 +306,7 @@ in {
     isNormalUser = true;
     shell = pkgs.fish;
     extraGroups = [ "wheel" "audio" "realtime" "networkmanager" "docker" "dialout" "video" ];
-    packages = with pkgs; [
+    packages = onHost (with pkgs; [
       vlc
       claudeWork
       audacity
@@ -321,7 +329,7 @@ in {
       terraform
       terraform-ls
       spotify
-    ];
+    ]) ++ lib.optional (!spotifyOnHost) pkgs.mpv;
   };
 
   nixpkgs.config.allowUnfreePredicate = pkg:
@@ -342,7 +350,7 @@ in {
 
   nixpkgs.config.allowUnfree = true;
 
-  environment.systemPackages = with pkgs; [
+  environment.systemPackages = onHost (with pkgs; [
     wget
     emacs
     pcmanfm
@@ -409,7 +417,7 @@ in {
     android-tools
     # Remote desktop client (open-source TeamViewer/AnyDesk alternative).
     rustdesk
-  ];
+  ]);
 
   programs.udevil.enable = true;
   programs.nix-ld.enable = true;
@@ -436,7 +444,7 @@ in {
 
   # `brightnessctl`'s rule grants the `video' group write access to the
   # backlight so brightness keys work without a setuid helper.
-  services.udev.packages = [ pkgs.via pkgs.teensy-udev-rules pkgs.brightnessctl ];
+  services.udev.packages = onHost [ pkgs.via pkgs.teensy-udev-rules pkgs.brightnessctl ];
 
   services.udev.extraRules = ''
     SUBSYSTEM=="usb", ATTR{idVendor}=="2708", MODE="0660", GROUP="audio"
