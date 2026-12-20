@@ -85,3 +85,34 @@ the repo, so it's added from inside the VM.
    ```sh
    sudo nixos-rebuild switch --flake .#yottavm
    ```
+
+## NixOS in UTM on an Apple Silicon Mac
+
+`yottavm` also runs as an aarch64 guest in UTM on an M1 or later Mac. The
+steps are the ones above, with these differences:
+
+1. In UTM, create the VM with Virtualize, Linux, and the QEMU backend (not
+   Apple Virtualization). UTM's aarch64 VMs boot UEFI by default, which is
+   what systemd-boot needs, so leave the firmware as it is. Boot the aarch64
+   NixOS installer ISO.
+2. After installing, generate `hardware-configuration.nix` in the guest and
+   track it as in step 3 above. It sets
+   `nixpkgs.hostPlatform = "aarch64-linux"`, which is what makes `yottavm`
+   build for ARM.
+3. A fresh install doesn't have git or flakes enabled yet (yottanix turns
+   flakes on), so the first clone and switch look like this:
+   ```sh
+   nix-shell -p git
+   git clone https://github.com/yottanami/yottanix && cd yottanix
+   # step 3 above: copy and `git add` hardware-configuration.nix
+   sudo env NIX_CONFIG='experimental-features = nix-command flakes' \
+     nixos-rebuild switch --flake .#yottavm
+   ```
+   After that, `sudo nixos-rebuild switch --flake .#yottavm` as usual.
+
+Some apps only build for x86_64, so the ARM guest goes without them: plexamp,
+spotify and via (its udev rules). `common.nix` filters the package lists by
+platform rather than removing anything, so the laptops still get all of them.
+noteditor's media player is mpv there instead of spotify. The guest also
+runs the SPICE agent, for the shared clipboard and resizing the display with
+the window.
