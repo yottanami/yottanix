@@ -135,5 +135,3 @@ platform rather than removing anything, so the laptops still get all of them.
 noteditor's media player is mpv there instead of spotify. The guest also
 runs the SPICE agent, for the shared clipboard and resizing the display with
 the window.
-
-<!-- ruleset test, ideas#1198: reverted right after -->
