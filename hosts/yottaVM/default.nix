@@ -24,4 +24,8 @@
   # SPICE agent: shared clipboard and resizing the display with the window,
   # in UTM and virt-manager.
   services.spice-vdagentd.enable = true;
+
+  # No nightly upgrade in the VM: most nights it would build packages from
+  # source (aarch64), and it's for trying changes by hand anyway.
+  system.autoUpgrade.enable = false;
 }

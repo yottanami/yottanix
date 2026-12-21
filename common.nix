@@ -602,10 +602,14 @@ in {
     serviceConfig.ExecStart = "${pkgs.bluez}/bin/mpris-proxy";
   };
 
+  # Every night each host switches to what's on main, with main's flake.lock:
+  # nixpkgs moves only when a merged PR bumps the lock (ideas#1190). The repo
+  # is public, so the fetch needs no credentials. nixos-rebuild picks the
+  # host by its hostname, which matches its nixosConfigurations name.
   system.autoUpgrade = {
-    enable = true;
-    flake = inputs.self.outPath;
-    flags = [ "--update-input" "nixpkgs" "-L" ];
+    enable = lib.mkDefault true;
+    flake = "github:yottanami/yottanix";
+    flags = [ "-L" ];
     dates = "02:00";
     randomizedDelaySec = "45min";
   };
