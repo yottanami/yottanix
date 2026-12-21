@@ -41,6 +41,25 @@ nix flake update noteditor
 
 Both rewrite `flake.lock`; commit it with the change.
 
+## How the laptops get updates
+
+`yottapersonal` and `yottawork` upgrade themselves every night at 02:00 (up to
+45 minutes later). They switch to whatever is on `main` of
+`github:yottanami/yottanix`, with `main`'s `flake.lock`, so a host runs exactly
+what's merged. Nothing updates the inputs on its own: nixpkgs (or noteditor)
+moves when a PR that bumps `flake.lock` is merged, and the hosts pick it up at
+the next 02:00 run. Changes that are only on a local checkout or a branch
+don't reach them until they're on `main`.
+
+To run the same upgrade now instead of waiting:
+
+```sh
+sudo systemctl start nixos-upgrade.service
+journalctl -u nixos-upgrade.service -f
+```
+
+`yottavm` has the nightly upgrade turned off; switch it by hand.
+
 ## Build with the local noteditor checkout
 
 The `noteditor` input follows GitHub. To try uncommitted noteditor changes,
