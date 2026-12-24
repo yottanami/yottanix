@@ -137,7 +137,15 @@ in {
   imports = [
     inputs.noteditor.nixosModules.default
     inputs.sops-nix.nixosModules.sops
+    inputs.home-manager.nixosModules.home-manager
   ];
+
+  # Home-manager manages yottanami's user dotfiles (see home.nix).
+  home-manager.useGlobalPkgs = true;
+  home-manager.useUserPackages = true;
+  home-manager.backupFileExtension = "hmbak"; # back up pre-existing ~/.ssh/config etc.
+  home-manager.extraSpecialArgs = { inherit inputs; };
+  home-manager.users.yottanami = import ./home.nix;
 
   boot.loader.systemd-boot = {
     enable = true;
