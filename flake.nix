@@ -11,6 +11,10 @@
     #   sudo nixos-rebuild switch --flake .#<host> --override-input noteditor path:/home/yottanami/src/personal/noteditor
     noteditor.url = "github:yottanami/noteditor";
     noteditor.inputs.nixpkgs.follows = "nixpkgs";
+
+    # Manage user dotfiles (ssh config/pubkey, OBS profile) declaratively.
+    home-manager.url = "github:nix-community/home-manager";
+    home-manager.inputs.nixpkgs.follows = "nixpkgs";
   };
 
   outputs = { self, nixpkgs, ... }@inputs:

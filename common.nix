@@ -137,7 +137,15 @@ in {
   imports = [
     inputs.noteditor.nixosModules.default
     inputs.sops-nix.nixosModules.sops
+    inputs.home-manager.nixosModules.home-manager
   ];
+
+  # Home-manager manages yottanami's user dotfiles (see home.nix).
+  home-manager.useGlobalPkgs = true;
+  home-manager.useUserPackages = true;
+  home-manager.backupFileExtension = "hmbak"; # back up pre-existing ~/.ssh/config etc.
+  home-manager.extraSpecialArgs = { inherit inputs; };
+  home-manager.users.yottanami = import ./home.nix;
 
   boot.loader.systemd-boot = {
     enable = true;
@@ -314,12 +322,12 @@ in {
       alacritty
       brave
       gh
+      git
       jq
       k9s
       musescore
       prusa-slicer
       blender
-      plexamp
       kubectl
       kicad-small
       teensy-udev-rules
@@ -590,7 +598,70 @@ in {
         };
       }
     '')
+
+    # Audient iD14: keep the interface open instead of idle-suspending it.
+    # Under USB passthrough the suspend/resume cycle produced resync glitches
+    # and the device occasionally dropping off the bus. Harmless on bare metal.
+    (pkgs.writeTextDir "share/wireplumber/wireplumber.conf.d/51-audient-id14.conf" ''
+      monitor.alsa.rules = [
+        {
+          matches = [
+            { node.name = "~alsa_.*[iI]D14.*" }
+          ]
+          actions = {
+            update-props = {
+              session.suspend-timeout-seconds   = 0
+              node.pause-on-idle                = false
+            }
+          }
+        }
+      ]
+    '')
   ];
+
+  # Audient iD14: present the two mono mic/line inputs as ONE stereo source
+  # ("Audient Stereo In", ch1 = Left, ch2 = Right) instead of two independent
+  # mono nodes. OBS was capturing the two split mono sources as separate streams
+  # that drifted apart and produced ~150ms periodic audio dropouts in recordings.
+  # Point OBS's audio input at "AudientStereoIn". module-combine-stream matches
+  # the device dynamically, so it also works after plugging the interface in.
+  services.pipewire.extraConfig.pipewire."51-audient-stereo-in" = {
+    "context.modules" = [
+      {
+        name = "libpipewire-module-combine-stream";
+        args = {
+          "combine.mode" = "source";
+          "node.name" = "AudientStereoIn";
+          "node.description" = "Audient Stereo In";
+          "combine.latency-compensate" = false;
+          "combine.props" = {
+            "audio.position" = [ "FL" "FR" ];
+          };
+          "stream.props" = { };
+          "stream.rules" = [
+            {
+              matches = [
+                { "node.name" = "alsa_input.usb-Audient_Audient_iD14-00.HiFi__Mic1__source"; }
+              ];
+              actions.create-stream = {
+                "audio.position" = [ "MONO" ];
+                "combine.audio.position" = [ "FL" ];
+              };
+            }
+            {
+              matches = [
+                { "node.name" = "alsa_input.usb-Audient_Audient_iD14-00.HiFi__Mic2__source"; }
+              ];
+              actions.create-stream = {
+                "audio.position" = [ "MONO" ];
+                "combine.audio.position" = [ "FR" ];
+              };
+            }
+          ];
+        };
+      }
+    ];
+  };
 
   hardware.enableAllFirmware = true;
   hardware.enableRedistributableFirmware = true;
